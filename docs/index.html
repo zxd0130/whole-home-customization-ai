@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#4265f5" />
   <title>全屋定制 AI 中台 Demo</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./demo.css" />
+  <link rel="stylesheet" href="./demo.css?v=20261211c" />
 </head>
 <body>
   <aside class="sidebar">
@@ -19,10 +19,8 @@
         <span class="slider" aria-hidden="true"></span>
       </label>
       <span class="mode-label">DeepSeek 直接回答</span>
-      <button class="key-link" id="key-button" type="button">密钥</button>
+      <button class="help-button" id="key-button" type="button" aria-label="配置 DeepSeek API 密钥" title="配置 DeepSeek API 密钥">?</button>
     </div>
-    <div class="mode-note" id="mode-note">浏览器直连 · 密钥仅存当前标签页</div>
-    <div class="demo-badge">浏览器端演示 · 本地知识 / DeepSeek 直连</div>
     <div class="history-head"><span>历史会话</span><span id="history-count">1</span></div>
     <div class="history-list" id="history"></div>
     <footer class="sidebar-footer">
@@ -69,7 +67,8 @@
   </dialog>
 
   <noscript>请启用 JavaScript 以查看演示。</noscript>
-  <script src="./demo-data.js"></script>
-  <script src="./demo.js"></script>
+  <script src="./demo-data.js?v=20261211c"></script>
+  <script src="./demo.js?v=20261211c"></script>
 </body>
 </html>
+

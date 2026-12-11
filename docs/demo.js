@@ -28,7 +28,6 @@
     toggle: document.getElementById("deepseek-toggle"),
     modeChip: document.getElementById("mode-chip"),
     composerNote: document.getElementById("composer-note"),
-    modeNote: document.getElementById("mode-note"),
     keyButton: document.getElementById("key-button"),
     keyDialog: document.getElementById("key-dialog"),
     keyForm: document.getElementById("key-form"),
@@ -167,9 +166,10 @@
     ui.composerNote.textContent = app.deepseekEnabled
       ? "当前消息发给 DeepSeek（浏览器直连）"
       : "静态演示 · 全部计算在浏览器内完成";
-    ui.modeNote.textContent = app.deepseekKey
-      ? "密钥已保存 · 仅当前标签页"
-      : "浏览器直连 · 密钥仅存当前标签页";
+    ui.keyButton.classList.toggle("configured", Boolean(app.deepseekKey));
+    ui.keyButton.title = app.deepseekKey
+      ? "DeepSeek 密钥已配置（仅当前标签页）"
+      : "配置 DeepSeek API 密钥";
   }
 
   function openKeyDialog() {
