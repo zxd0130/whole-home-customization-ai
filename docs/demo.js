@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
   "use strict";
 
   const DATA = window.DEMO_DATA;
@@ -12,6 +12,9 @@
     design_consult: "设计咨询", material_qa: "材料问答", cutlist_request: "拆单",
     quote_request: "报价", clarify: "澄清",
   };
+  const DEEPSEEK_ENDPOINT = "https://api.deepseek.com/chat/completions";
+  const DEEPSEEK_MODEL = "deepseek-flash";
+  const DEEPSEEK_KEY_STORAGE = "wholehome_deepseek_key";
 
   const ui = {
     history: document.getElementById("history"),
@@ -22,6 +25,18 @@
     input: document.getElementById("input"),
     send: document.getElementById("send"),
     quick: document.getElementById("quick"),
+    toggle: document.getElementById("deepseek-toggle"),
+    modeChip: document.getElementById("mode-chip"),
+    composerNote: document.getElementById("composer-note"),
+    modeNote: document.getElementById("mode-note"),
+    keyButton: document.getElementById("key-button"),
+    keyDialog: document.getElementById("key-dialog"),
+    keyForm: document.getElementById("key-form"),
+    keyInput: document.getElementById("key-input"),
+    keySave: document.getElementById("key-save"),
+    keyCancel: document.getElementById("key-cancel"),
+    keyClear: document.getElementById("key-clear"),
+    keyError: document.getElementById("key-error"),
   };
 
   const app = {
@@ -29,6 +44,8 @@
     activeId: "",
     generating: false,
     draft: "",
+    deepseekEnabled: false,
+    deepseekKey: "",
   };
 
   function escapeHtml(value) {
@@ -138,6 +155,70 @@
   function setGenerating(value) {
     app.generating = value;
     updateSend();
+    updateMode();
+  }
+
+  function updateMode() {
+    ui.toggle.checked = app.deepseekEnabled;
+    ui.toggle.disabled = app.generating;
+    ui.modeChip.textContent = app.deepseekEnabled
+      ? "DeepSeek · 直接回答"
+      : "本地流程 · 知识 / 拆单 / 报价";
+    ui.composerNote.textContent = app.deepseekEnabled
+      ? "当前消息发给 DeepSeek（浏览器直连）"
+      : "静态演示 · 全部计算在浏览器内完成";
+    ui.modeNote.textContent = app.deepseekKey
+      ? "密钥已保存 · 仅当前标签页"
+      : "浏览器直连 · 密钥仅存当前标签页";
+  }
+
+  function openKeyDialog() {
+    ui.keyInput.value = app.deepseekKey;
+    ui.keyError.textContent = "";
+    ui.keyClear.hidden = !app.deepseekKey;
+    if (typeof ui.keyDialog.showModal === "function") {
+      ui.keyDialog.showModal();
+    } else {
+      ui.keyDialog.setAttribute("open", "");
+    }
+    ui.keyInput.focus();
+  }
+
+  function closeKeyDialog() {
+    if (typeof ui.keyDialog.close === "function") {
+      ui.keyDialog.close();
+    } else {
+      ui.keyDialog.removeAttribute("open");
+    }
+  }
+
+  function saveKey() {
+    const key = ui.keyInput.value.trim();
+    if (!key) {
+      ui.keyError.textContent = "请输入 DeepSeek API 密钥。";
+      return;
+    }
+    try {
+      sessionStorage.setItem(DEEPSEEK_KEY_STORAGE, key);
+    } catch (error) {
+      // Session storage can be unavailable in private modes; keep the key in memory.
+    }
+    app.deepseekKey = key;
+    app.deepseekEnabled = true;
+    closeKeyDialog();
+    updateMode();
+  }
+
+  function clearKey() {
+    try {
+      sessionStorage.removeItem(DEEPSEEK_KEY_STORAGE);
+    } catch (error) {
+      // Ignore unavailable storage.
+    }
+    app.deepseekKey = "";
+    app.deepseekEnabled = false;
+    closeKeyDialog();
+    updateMode();
   }
 
   function scrollToLatestTurn() {
@@ -331,17 +412,22 @@
     }
     const html = record.turns.map((turn, index) => {
       const latest = index === record.turns.length - 1;
+      const direct = turn.mode === "deepseek";
       const answer = turn.pending
         ? '<div class="answer"><span class="thinking">正在思考…</span></div>'
         : `<div class="answer">${markdown(turn.answer)}</div>`;
+      const note = !turn.pending && turn.answerNote
+        ? `<div class="answer-note">${escapeHtml(turn.answerNote)}</div>`
+        : "";
       const details = latest && turn.scenario && !turn.pending
         ? detailsHtml(turn.scenario, turn.question !== turn.scenario.question)
         : "";
       return `<div class="turn">
         <div class="turn-user"><p>${escapeHtml(turn.question)}</p></div>
         <div class="assistant">
-          <div class="assistant-head"><span class="brand-mark" aria-hidden="true">AI</span><strong>全屋定制 AI</strong></div>
+          <div class="assistant-head"><span class="brand-mark" aria-hidden="true">AI</span><strong>${direct ? "DeepSeek" : "全屋定制 AI"}</strong></div>
           ${answer}
+          ${note}
           ${details}
         </div>
       </div>`;
@@ -384,13 +470,8 @@
     tick();
   }
 
-  function sendMessage() {
-    const text = ui.input.value.trim();
-    if (!text || app.generating) return;
-    const scenario = scenarioFor(text);
+  function startTurn(text, turn) {
     const record = activeRecord();
-    record.sceneId = scenario.sceneId;
-    const turn = {question: text, answer: "", pending: true, scenario};
     record.turns.push(turn);
     if (record.turns.length === 1) record.title = truncate(text);
     promote(record);
@@ -402,7 +483,19 @@
     renderQuick();
     renderConversation();
     scrollToLatestTurn();
-    const answer = ui.chat.querySelector(".turn:last-child .answer");
+    return {record, answer: ui.chat.querySelector(".turn:last-child .answer")};
+  }
+
+  function sendMessage() {
+    const text = ui.input.value.trim();
+    if (!text || app.generating) return;
+    if (app.deepseekEnabled) {
+      sendDeepSeek(text);
+      return;
+    }
+    const scenario = scenarioFor(text);
+    const turn = {question: text, answer: "", pending: true, scenario};
+    const {answer} = startTurn(text, turn);
     window.setTimeout(() => {
       typeAnswer(answer, scenario.answer, () => {
         turn.answer = scenario.answer;
@@ -412,6 +505,102 @@
         scrollToLatestTurn();
       });
     }, 420);
+  }
+
+  async function sendDeepSeek(text) {
+    if (!app.deepseekKey) {
+      openKeyDialog();
+      return;
+    }
+    const turn = {question: text, answer: "", pending: true, mode: "deepseek", answerNote: ""};
+    const {record, answer: answerElement} = startTurn(text, turn);
+    const prior = record.turns.slice(0, -1)
+      .filter((item) => item.mode === "deepseek" && item.answer && !item.answerNote)
+      .slice(-6);
+    const messages = [];
+    for (const item of prior) {
+      messages.push({role: "user", content: item.question});
+      messages.push({role: "assistant", content: item.answer});
+    }
+    messages.push({role: "user", content: text});
+
+    let content = "";
+    let finished = false;
+    let lengthLimited = false;
+    answerElement.classList.add("typing");
+    try {
+      const response = await fetch(DEEPSEEK_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${app.deepseekKey}`,
+        },
+        body: JSON.stringify({
+          model: DEEPSEEK_MODEL,
+          thinking: {type: "disabled"},
+          max_tokens: 1536,
+          stream: true,
+          messages,
+        }),
+      });
+      if (!response.ok) {
+        let detail = "";
+        try {
+          const body = await response.json();
+          detail = body?.error?.message || "";
+        } catch (error) {
+          // The error body may not be JSON.
+        }
+        throw new Error(`HTTP ${response.status}${detail ? `：${detail}` : ""}`);
+      }
+      if (!response.body) throw new Error("浏览器未收到流式响应");
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (!finished) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, {stream: true});
+        let newline = buffer.indexOf("\n");
+        while (newline >= 0) {
+          const line = buffer.slice(0, newline).replace(/\r$/, "");
+          buffer = buffer.slice(newline + 1);
+          newline = buffer.indexOf("\n");
+          if (!line.startsWith("data:")) continue;
+          const data = line.slice(5).trim();
+          if (data === "[DONE]") {
+            finished = true;
+            break;
+          }
+          let event;
+          try {
+            event = JSON.parse(data);
+          } catch (error) {
+            continue;
+          }
+          if (event.error) throw new Error(event.error.message || "DeepSeek 流式错误");
+          const choice = event.choices?.[0];
+          if (choice?.finish_reason === "length") lengthLimited = true;
+          const delta = choice?.delta?.content;
+          if (typeof delta === "string" && delta) {
+            content += delta;
+            answerElement.textContent = content;
+          }
+        }
+      }
+      if (!content.trim()) throw new Error("DeepSeek 返回了空回答");
+      turn.answer = content.trim();
+      turn.pending = false;
+      if (lengthLimited) turn.answerNote = "本次回答达到长度上限，可发送「继续」。";
+      else if (!finished) turn.answerNote = "流式连接提前中断，以上为已接收内容。";
+    } catch (error) {
+      turn.answer = content.trim();
+      turn.pending = false;
+      turn.answerNote = `DeepSeek 调用失败：${error?.message || error}`;
+    }
+    setGenerating(false);
+    renderAll();
+    scrollToLatestTurn();
   }
 
   function startNewChat() {
@@ -459,6 +648,29 @@
   document.querySelector(".new-chat").addEventListener("click", startNewChat);
   ui.send.addEventListener("click", sendMessage);
 
+  ui.toggle.addEventListener("change", () => {
+    if (ui.toggle.checked && !app.deepseekKey) {
+      app.deepseekEnabled = false;
+      updateMode();
+      openKeyDialog();
+      return;
+    }
+    app.deepseekEnabled = ui.toggle.checked;
+    updateMode();
+  });
+
+  ui.keyButton.addEventListener("click", openKeyDialog);
+  ui.keySave.addEventListener("click", saveKey);
+  ui.keyCancel.addEventListener("click", closeKeyDialog);
+  ui.keyClear.addEventListener("click", clearKey);
+  ui.keyForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveKey();
+  });
+  ui.keyDialog.addEventListener("click", (event) => {
+    if (event.target === ui.keyDialog) closeKeyDialog();
+  });
+
   ui.input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
@@ -474,10 +686,18 @@
     updateSend();
   });
 
+  try {
+    app.deepseekKey = sessionStorage.getItem(DEEPSEEK_KEY_STORAGE) || "";
+  } catch (error) {
+    app.deepseekKey = "";
+  }
+  app.deepseekEnabled = Boolean(app.deepseekKey);
+
   const first = createRecord();
   app.conversations.push(first);
   app.activeId = first.id;
   renderAll();
+  updateMode();
   updateClock();
   window.setInterval(updateClock, 1000);
 })();
