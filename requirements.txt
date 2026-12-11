@@ -1,0 +1,7 @@
+streamlit>=1.51
+pydantic>=2
+pandas
+jieba
+rank-bm25
+langgraph
+pytest

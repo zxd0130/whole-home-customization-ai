@@ -7,17 +7,18 @@
 需要 Python 3.11+、Streamlit 1.51+、Pydantic 2、pandas、jieba 和 pytest。推荐环境同时提供 LangGraph 和 rank-bm25。应用支持本地定制演示和 DeepSeek 直接对话两种模式。
 
 ```powershell
+python -m pip install -r requirements.txt
 $env:STREAMLIT_SERVER_ADDRESS = "127.0.0.1"
 $env:STREAMLIT_BROWSER_GATHER_USAGE_STATS = "false"
 streamlit run app.py
-pytest tests/test_core.py
+pytest tests
 ```
 
 如果 Windows 的命令启动器报 DLL 或路径错误，可使用同一 Python 环境的模块入口。
 
 ```powershell
 python -m streamlit run app.py
-python -m pytest tests/test_core.py
+python -m pytest tests
 ```
 
 在 PyCharm 中，选择「Streamlit Demo」运行配置即可启动。直接运行 `app.py` 也会启动本地 Streamlit 服务，运行窗口会显示访问地址。
