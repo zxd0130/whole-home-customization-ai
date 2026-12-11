@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="全屋定制 AI 中台演示：意图路由、RAG 知识问答、拆单排版与模拟报价。浏览器内直接体验。" />
+  <meta name="theme-color" content="#4265f5" />
+  <title>全屋定制 AI 中台 Demo</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./demo.css" />
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">AI</span>全屋定制 AI</div>
+    <button class="new-chat" type="button">＋ 开启新对话</button>
+    <div class="demo-badge">浏览器静态演示 · 预置 5 个快捷问题</div>
+    <div class="history-head"><span>历史会话</span><span id="history-count">1</span></div>
+    <div class="history-list" id="history"></div>
+    <footer class="sidebar-footer">
+      <span>5 个快捷问题 · 本地检索与报价</span>
+      <span>数据来自项目内置 mock · <a href="https://github.com/zxd0130/whole-home-customization-ai" target="_blank" rel="noopener">GitHub 源码</a></span>
+    </footer>
+  </aside>
+
+  <header class="topbar">
+    <span class="title">全屋定制 AI 中台</span>
+    <span class="top-meta"><span class="top-context" id="top-title">新对话</span><time id="clock"></time></span>
+  </header>
+
+  <main class="workspace">
+    <div class="chat" id="chat"></div>
+  </main>
+
+  <div class="composer">
+    <div class="composer-inner">
+      <div class="composer-card">
+        <textarea id="input" rows="1" placeholder="描述你的定制需求，例如 3 米主卧衣柜，现代简约，预算 8000-12000"></textarea>
+        <button class="send" id="send" type="button" aria-label="发送" disabled>↑</button>
+        <div class="composer-tools">
+          <span class="mode-chip">本地流程 · 知识 / 拆单 / 报价</span>
+          <div class="quick-list" id="quick"></div>
+        </div>
+      </div>
+      <div class="composer-note">静态演示 · 全部计算在浏览器内完成</div>
+    </div>
+  </div>
+
+  <noscript>请启用 JavaScript 以查看演示。</noscript>
+  <script src="./demo-data.js"></script>
+  <script src="./demo.js"></script>
+</body>
+</html>
